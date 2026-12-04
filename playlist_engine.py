@@ -1,46 +1,39 @@
-from dataclasses import dataclass
-from typing import Optional, Union
-
-SongId = Union[int, str]
-
-
-@dataclass(frozen=True)
 class Song:
-    song_id: SongId
-    title: str
-    artist: str
-    album: str
-    duration: int
-
-    def __post_init__(self):
-        if isinstance(self.song_id, bool) or not isinstance(self.song_id, (int, str)):
+    def __init__(self, song_id, title, artist, album, duration):
+        if isinstance(song_id, bool) or not isinstance(song_id, (int, str)):
             raise ValueError("Song ID must be an integer or a string.")
-        if isinstance(self.song_id, str) and not self.song_id.strip():
-            raise ValueError("Song ID cannot be empty")
-        if not isinstance(self.title, str) or not self.title.strip():
-            raise ValueError("Title must be a non-empty string")
-        if not isinstance(self.artist, str) or not self.artist.strip():
+        if isinstance(song_id, str) and not song_id.strip():
+            raise ValueError("Song ID cannot be empty.")
+        if not isinstance(title, str) or not title.strip():
+            raise ValueError("Title must be a non-empty string.")
+        if not isinstance(artist, str) or not artist.strip():
             raise ValueError("Artist must be a non-empty string.")
-        if not isinstance(self.album, str) or not self.album.strip():
-            raise ValueError("Album must be a non-empty string")
-        if isinstance(self.duration, bool) or not isinstance(self.duration, int) or self.duration <= 0:
-            raise ValueError("Duration must be a positive integer")
+        if not isinstance(album, str) or not album.strip():
+            raise ValueError("Album must be a non-empty string.")
+        if isinstance(duration, bool) or not isinstance(duration, int) or duration <= 0:
+            raise ValueError("Duration must be a positive integer.")
+
+        self.song_id = song_id
+        self.title = title
+        self.artist = artist
+        self.album = album
+        self.duration = duration
 
 class SinglyNode:
     def __init__(self, song: Song):
         self.song = song
-        self.next: Optional["SinglyNode"] = None
+        self.next = None
 
 class DoublyNode:
     def __init__(self, song: Song):
         self.song = song
-        self.next: Optional["DoublyNode"] = None
-        self.previous: Optional["DoublyNode"] = None
+        self.next = None
+        self.previous = None
 
 class CircularNode:
     def __init__(self, song: Song):
         self.song = song
-        self.next: Optional["CircularNode"] = None
+        self.next = None
 
 class SinglyPlaylist:
 
