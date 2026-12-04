@@ -1,58 +1,50 @@
-from playlist_engine import (
-    Song,
-    SinglyLinkedPlaylist,
-    DoublyLinkedPlaylist,
-    CircularLinkedPlaylist,
-)
+from playlist_engine import Song, SinglyPlaylist, DoublyPlaylist, CircularSinglyPlaylist
 
+def names(playlist):
+    return " -> ".join(song.title for song in playlist.display_playlist())
 
-def build(playlist_class):
+def run_demo(playlist_class, label):
     playlist = playlist_class()
-    playlist.add_song(Song(1, "A", "Artist 1", "Album 1", 180))
-    playlist.add_song(Song(2, "B", "Artist 2", "Album 2", 240))
-    playlist.add_song(Song(3, "C", "Artist 3", "Album 3", 200))
-    return playlist
+    a = Song("A", "Song A", "Artist A", "Album A", 180)
+    b = Song("B", "Song B", "Artist B", "Album B", 240)
+    c = Song("C", "Song C", "Artist C", "Album C", 200)
+
+    playlist.add_song(a)
+    playlist.add_song(b)
+    playlist.add_song(c)
+    print(f"\n{label}: {names(playlist)}")
+    print("Total duration:", playlist.total_duration(), "seconds")
+
+    if isinstance(playlist, DoublyPlaylist):
+        playlist.next_song()       
+        playlist.next_song()       
+        playlist.previous_song()   
+        print("After B -> C -> B navigation, current:", playlist.current_song().title)
+    elif isinstance(playlist, SinglyPlaylist):
+        playlist.next_song()       
+        playlist.next_song()      
+        playlist.next_song()       
+        print("Boundary message:", playlist.last_message)
+    else:
+        playlist.next_song()       
+        playlist.next_song()       
+        playlist.next_song()      
+        print("After advancing from C, current:", playlist.current_song().title)
+
+    if isinstance(playlist, CircularSinglyPlaylist):
+        playlist.current = playlist.head.next  
+    else:
+        playlist.current = playlist.head.next  
+    playlist.remove_song("B")
+    print("After deleting B:", names(playlist))
+    print("Selected song:", playlist.current_song().title)
+    print("Duration:", playlist.total_duration(), "seconds")
+    playlist.reverse_playlist()
+    print("After reverse:", names(playlist))
+    print("Selected song remains:", playlist.current_song().title)
 
 
-def title(playlist):
-    song = playlist.current_song()
-    return song.title if song else None
-
-
-print("=== Singly: A -> B -> C ===")
-p = build(SinglyLinkedPlaylist)
-print(p.display_playlist())
-print("Total duration:", p.total_duration())          # 620
-p.next_song()                                          # B
-p.next_song()                                          # C
-p.next_song()                                          # reports end
-print("Selected after advancing at C:", title(p))      # C
-
-print("\n=== Doubly: A <-> B <-> C ===")
-p = build(DoublyLinkedPlaylist)
-p.next_song()                                          # B
-p.next_song()                                          # C
-print("After two advances:", title(p))                 # C
-p.previous_song()
-print("After moving back:", title(p))                  # B
-
-print("\n=== Circular: A -> B -> C -> A ===")
-p = build(CircularLinkedPlaylist)
-p.next_song()                                          # B
-p.next_song()                                          # C
-print("At the tail:", title(p))                        # C
-p.next_song()
-print("After advancing from C:", title(p))             # A
-
-print("\n=== Delete the selected B, then reverse (all three variants) ===")
-for cls in (SinglyLinkedPlaylist, DoublyLinkedPlaylist, CircularLinkedPlaylist):
-    p = build(cls)
-    p.next_song()                                      # select B
-    p.remove_song(2)
-    print(f"\n{cls.__name__}")
-    print("After deleting B:")
-    print(p.display_playlist(), end="")                # A, C with C selected
-    print("Total duration:", p.total_duration())       # 380
-    p.reverse_playlist()
-    print("After reversing:")
-    print(p.display_playlist(), end="")                # C, A with C selected
+if __name__ == "__main__":
+    run_demo(SinglyPlaylist, "Singly linked")
+    run_demo(DoublyPlaylist, "Doubly linked")
+    run_demo(CircularSinglyPlaylist, "Circular singly linked")

@@ -1,8 +1,17 @@
 # Music Playlist Engine
 
-Singly, doubly and circular singly linked playlists in pure Python (3.8+).
+A Python implementation of singly, doubly, and circular singly linked-list
+music playlists.
 
-## Run the demo
-From the project root:
 
-    python demo.py
+## Requirements
+Python. No third-party packages are required.
+
+## Run
+Open a terminal in this folder and run:
+
+```bash
+python demo.py
+python -m unittest -v test_playlist.py
+```
+

@@ -1,144 +1,168 @@
+from dataclasses import dataclass
+from typing import Optional, Union
+
+SongId = Union[int, str]
+
+
+@dataclass(frozen=True)
 class Song:
+    song_id: SongId
+    title: str
+    artist: str
+    album: str
+    duration: int
 
-    def __init__(self, song_id, title, artist, album, duration):
-        if isinstance(duration, bool) or not isinstance(duration, int) or duration <= 0:
-            raise ValueError("Duration must be a positive integer (seconds)")
-        self.song_id = song_id
-        self.title = title
-        self.artist = artist
-        self.album = album
-        self.duration = duration
+    def __post_init__(self):
+        if isinstance(self.song_id, bool) or not isinstance(self.song_id, (int, str)):
+            raise ValueError("Song ID must be an integer or a string.")
+        if isinstance(self.song_id, str) and not self.song_id.strip():
+            raise ValueError("Song ID cannot be empty")
+        if not isinstance(self.title, str) or not self.title.strip():
+            raise ValueError("Title must be a non-empty string")
+        if not isinstance(self.artist, str) or not self.artist.strip():
+            raise ValueError("Artist must be a non-empty string.")
+        if not isinstance(self.album, str) or not self.album.strip():
+            raise ValueError("Album must be a non-empty string")
+        if isinstance(self.duration, bool) or not isinstance(self.duration, int) or self.duration <= 0:
+            raise ValueError("Duration must be a positive integer")
 
-class SongNode:
-
-    def __init__(self, song):
+class SinglyNode:
+    def __init__(self, song: Song):
         self.song = song
-        self.next = None
-
+        self.next: Optional["SinglyNode"] = None
 
 class DoublyNode:
-
-    def __init__(self, song):
+    def __init__(self, song: Song):
         self.song = song
-        self.next = None
-        self.prev = None
-class SinglyLinkedPlaylist:
+        self.next: Optional["DoublyNode"] = None
+        self.previous: Optional["DoublyNode"] = None
+
+class CircularNode:
+    def __init__(self, song: Song):
+        self.song = song
+        self.next: Optional["CircularNode"] = None
+
+class SinglyPlaylist:
+
     def __init__(self):
         self.head = None
         self.tail = None
         self.current = None
         self.size = 0
+        self.last_message = ""
 
-    def _find_node_by_id(self, song_id):
+    def _id_exists(self, song_id):
         node = self.head
         while node is not None:
             if node.song.song_id == song_id:
-                return node
+                return True
             node = node.next
-        return None
+        return False
+
+    def _validate_new_song(self, song):
+        if not isinstance(song, Song):
+            raise TypeError("song must be a Song object.")
+        if self._id_exists(song.song_id):
+            raise ValueError(f"Duplicate song id: {song.song_id}")
 
     def add_song(self, song):
-        if self._find_node_by_id(song.song_id) is not None:
-            raise ValueError(f"Duplicate song ID: {song.song_id}")
-
-        new_node = SongNode(song)
+        self._validate_new_song(song)
+        new_node = SinglyNode(song)
         if self.head is None:
-            self.head = new_node
-            self.tail = new_node
-            self.current = new_node
+            self.head = self.tail = self.current = new_node
         else:
             self.tail.next = new_node
             self.tail = new_node
         self.size += 1
+        self.last_message = "Song added"
 
     def insert_song(self, position, song):
-        if isinstance(position, bool) or not isinstance(position, int) \
-                or position < 0 or position > self.size:
-            raise ValueError(f"Invalid position: {position}")
+        if not isinstance(position, int) or isinstance(position, bool) or not 0 <= position <= self.size:
+            raise IndexError("Insertion position must be between 0 and the playlist size")
+        self._validate_new_song(song)
+        new_node = SinglyNode(song)
 
-        if position == self.size:
-            self.add_song(song)
-            return
-
-        if self._find_node_by_id(song.song_id) is not None:
-            raise ValueError(f"Duplicate song ID: {song.song_id}")
-
-        new_node = SongNode(song)
         if position == 0:
             new_node.next = self.head
             self.head = new_node
+            if self.tail is None:
+                self.tail = new_node
+                self.current = new_node
+        elif position == self.size:
+            self.tail.next = new_node
+            self.tail = new_node
         else:
-            before = self.head
+            previous = self.head
             for _ in range(position - 1):
-                before = before.next
-            new_node.next = before.next
-            before.next = new_node
+                previous = previous.next
+            new_node.next = previous.next
+            previous.next = new_node
+
         self.size += 1
+        self.last_message = "Song inserted"
 
     def remove_song(self, song_id):
-        if self.head is None:
-            print("Playlist is empty.")
-            return False
-
-        prev = None
+        previous = None
         node = self.head
         while node is not None and node.song.song_id != song_id:
-            prev = node
+            previous = node
             node = node.next
 
         if node is None:
-            print(f"Song ID {song_id} not found.")
+            self.last_message = f"Song id {song_id} was not found"
             return False
 
-        if node is self.current:
-            self.current = node.next if node.next is not None else prev
-
-        if prev is None:
+        successor = node.next
+        predecessor = previous
+        if previous is None:
             self.head = node.next
         else:
-            prev.next = node.next
+            previous.next = node.next
+
         if node is self.tail:
-            self.tail = prev
+            self.tail = previous
+
+        if node is self.current:
+            self.current = successor if successor is not None else predecessor
+
+        self.size -= 1
+        if self.size == 0:
+            self.head = self.tail = self.current = None
 
         node.next = None
-        self.size -= 1
+        self.last_message = "Song removed"
         return True
 
     def search_song(self, title):
         matches = []
-        target = title.lower()
         node = self.head
         while node is not None:
-            if node.song.title.lower() == target:
+            if node.song.title.casefold() == title.casefold():
                 matches.append(node.song)
             node = node.next
         return matches
 
     def current_song(self):
-        if self.current is None:
-            return None
-        return self.current.song
+        return None if self.current is None else self.current.song
 
     def next_song(self):
         if self.current is None:
-            print("Playlist is empty.")
+            self.last_message = "Playlist is empty."
             return None
         if self.current.next is None:
-            print("End of playlist reached.")
+            self.last_message = "End of playlist current song was not changed"
             return self.current.song
         self.current = self.current.next
+        self.last_message = "Moved to next song."
         return self.current.song
 
     def display_playlist(self):
-        if self.head is None:
-            return "Playlist is empty."
-        result = ""
+        songs = []
         node = self.head
         while node is not None:
-            marker = ">" if node is self.current else " "
-            result += f"{marker} {node.song.title} - {node.song.artist} ({node.song.duration}s)\n"
+            songs.append(node.song)
             node = node.next
-        return result
+        return songs
 
     def total_duration(self):
         total = 0
@@ -149,148 +173,159 @@ class SinglyLinkedPlaylist:
         return total
 
     def reverse_playlist(self):
-        prev = None
+        if self.size < 2:
+            self.last_message = "Playlist reversed ."
+            return
+        old_head = self.head
+        previous = None
         node = self.head
         while node is not None:
-            nxt = node.next
-            node.next = prev
-            prev = node
-            node = nxt
-        self.head, self.tail = self.tail, self.head
+            following = node.next
+            node.next = previous
+            previous = node
+            node = following
+        self.head = previous
+        self.tail = old_head
+        self.last_message = "Playlist reversed"
 
 
+class DoublyPlaylist:
 
-
-class DoublyLinkedPlaylist:
     def __init__(self):
         self.head = None
         self.tail = None
         self.current = None
         self.size = 0
+        self.last_message = ""
 
-    def _find_node_by_id(self, song_id):
+    def _id_exists(self, song_id):
         node = self.head
         while node is not None:
             if node.song.song_id == song_id:
-                return node
+                return True
             node = node.next
-        return None
+        return False
+
+    def _validate_new_song(self, song):
+        if not isinstance(song, Song):
+            raise TypeError("song must be a Song object.")
+        if self._id_exists(song.song_id):
+            raise ValueError(f"Duplicate song id: {song.song_id}")
 
     def add_song(self, song):
-        if self._find_node_by_id(song.song_id) is not None:
-            raise ValueError(f"Duplicate song ID: {song.song_id}")
-
+        self._validate_new_song(song)
         new_node = DoublyNode(song)
         if self.head is None:
-            self.head = new_node
-            self.tail = new_node
-            self.current = new_node
+            self.head = self.tail = self.current = new_node
         else:
-            new_node.prev = self.tail
+            new_node.previous = self.tail
             self.tail.next = new_node
             self.tail = new_node
         self.size += 1
+        self.last_message = "Song added."
 
     def insert_song(self, position, song):
-        if isinstance(position, bool) or not isinstance(position, int) \
-                or position < 0 or position > self.size:
-            raise ValueError(f"Invalid position: {position}")
-
-        if position == self.size:
-            self.add_song(song)
-            return
-
-        if self._find_node_by_id(song.song_id) is not None:
-            raise ValueError(f"Duplicate song ID: {song.song_id}")
-
+        if not isinstance(position, int) or isinstance(position, bool) or not 0 <= position <= self.size:
+            raise IndexError("Insertion position must be between 0 and the playlist size")
+        self._validate_new_song(song)
         new_node = DoublyNode(song)
+
         if position == 0:
             new_node.next = self.head
-            self.head.prev = new_node
+            if self.head is None:
+                self.tail = new_node
+                self.current = new_node
+            else:
+                self.head.previous = new_node
             self.head = new_node
+        elif position == self.size:
+            new_node.previous = self.tail
+            self.tail.next = new_node
+            self.tail = new_node
         else:
             target = self.head
             for _ in range(position):
                 target = target.next
-            before = target.prev
-            new_node.prev = before
+            before = target.previous
+            new_node.previous = before
             new_node.next = target
             before.next = new_node
-            target.prev = new_node
+            target.previous = new_node
+
         self.size += 1
+        self.last_message = "Song inserted."
 
     def remove_song(self, song_id):
-        if self.head is None:
-            print("Playlist is empty.")
+        node = self.head
+        while node is not None and node.song.song_id != song_id:
+            node = node.next
+        if node is None:
+            self.last_message = f"Song id {song_id} was not found."
             return False
 
-        node = self._find_node_by_id(song_id)
-        if node is None:
-            print(f"Song ID {song_id} not found.")
-            return False
+        successor = node.next
+        predecessor = node.previous
+        if predecessor is None:
+            self.head = successor
+        else:
+            predecessor.next = successor
+        if successor is None:
+            self.tail = predecessor
+        else:
+            successor.previous = predecessor
 
         if node is self.current:
-            self.current = node.next if node.next is not None else node.prev
+            self.current = successor if successor is not None else predecessor
 
-        if node.prev is None:
-            self.head = node.next
-        else:
-            node.prev.next = node.next
-        if node.next is None:
-            self.tail = node.prev
-        else:
-            node.next.prev = node.prev
-
-        node.next = None
-        node.prev = None
         self.size -= 1
+        if self.size == 0:
+            self.head = self.tail = self.current = None
+
+        node.next = node.previous = None
+        self.last_message = "Song removed."
         return True
 
     def search_song(self, title):
         matches = []
-        target = title.lower()
         node = self.head
         while node is not None:
-            if node.song.title.lower() == target:
+            if node.song.title.casefold() == title.casefold():
                 matches.append(node.song)
             node = node.next
         return matches
 
     def current_song(self):
-        if self.current is None:
-            return None
-        return self.current.song
+        return None if self.current is None else self.current.song
 
     def next_song(self):
         if self.current is None:
-            print("Playlist is empty.")
+            self.last_message = "Playlist is empty."
             return None
         if self.current.next is None:
-            print("End of playlist reached.")
+            self.last_message = "End of playlist; current song was not changed."
             return self.current.song
         self.current = self.current.next
+        self.last_message = "Moved to next song."
         return self.current.song
 
     def previous_song(self):
         if self.current is None:
-            print("Playlist is empty.")
+            self.last_message = "Playlist is empty"
             return None
-        if self.current.prev is None:
-            print("Start of playlist reached.")
+        if self.current.previous is None:
+            self.last_message = "Start of playlist current song was not changed."
             return self.current.song
-        self.current = self.current.prev
+        self.current = self.current.previous
+        self.last_message = "Moved to previous song"
         return self.current.song
 
     def display_playlist(self):
-        if self.head is None:
-            return "Playlist is empty."
-        result = ""
+        songs = []
         node = self.head
         while node is not None:
-            marker = ">" if node is self.current else " "
-            result += f"{marker} {node.song.title} - {node.song.artist} ({node.song.duration}s)\n"
+            songs.append(node.song)
             node = node.next
-        return result
+        return songs
 
     def total_duration(self):
         total = 0
@@ -303,156 +338,173 @@ class DoublyLinkedPlaylist:
     def reverse_playlist(self):
         node = self.head
         while node is not None:
-            nxt = node.next
-            node.next, node.prev = node.prev, node.next   
-            node = nxt
+            old_next = node.next
+            node.next = node.previous
+            node.previous = old_next
+            node = old_next
         self.head, self.tail = self.tail, self.head
-class CircularLinkedPlaylist:
+        self.last_message = "Playlist reversed."
+
+class CircularSinglyPlaylist:
 
     def __init__(self):
         self.head = None
         self.tail = None
         self.current = None
         self.size = 0
+        self.last_message = ""
 
-    def _find_node_by_id(self, song_id):
+    def _id_exists(self, song_id):
+        if self.head is None:
+            return False
         node = self.head
-        for _ in range(self.size):
+        while True:
             if node.song.song_id == song_id:
-                return node
+                return True
             node = node.next
-        return None
+            if node is self.head:
+                return False
+
+    def _validate_new_song(self, song):
+        if not isinstance(song, Song):
+            raise TypeError("song must be a Song object.")
+        if self._id_exists(song.song_id):
+            raise ValueError(f"Duplicate song id: {song.song_id}")
 
     def add_song(self, song):
-        if self._find_node_by_id(song.song_id) is not None:
-            raise ValueError(f"Duplicate song ID: {song.song_id}")
-
-        new_node = SongNode(song)
+        self._validate_new_song(song)
+        new_node = CircularNode(song)
         if self.head is None:
-            new_node.next = new_node       
-            self.head = new_node
-            self.tail = new_node
-            self.current = new_node
+            self.head = self.tail = self.current = new_node
+            new_node.next = new_node
         else:
-            new_node.next = self.head      
+            new_node.next = self.head
             self.tail.next = new_node
             self.tail = new_node
         self.size += 1
+        self.last_message = "Song added."
 
     def insert_song(self, position, song):
-        if isinstance(position, bool) or not isinstance(position, int) \
-                or position < 0 or position > self.size:
-            raise ValueError(f"Invalid position: {position}")
+        if not isinstance(position, int) or isinstance(position, bool) or not 0 <= position <= self.size:
+            raise IndexError("Insertion position must be between 0 and the playlist size")
+        self._validate_new_song(song)
+        new_node = CircularNode(song)
 
-        if position == self.size:
-            self.add_song(song)
-            return
-
-        if self._find_node_by_id(song.song_id) is not None:
-            raise ValueError(f"Duplicate song ID: {song.song_id}")
-
-        new_node = SongNode(song)
-        if position == 0:
+        if self.size == 0:
+            self.head = self.tail = self.current = new_node
+            new_node.next = new_node
+        elif position == 0:
             new_node.next = self.head
-            self.tail.next = new_node     
             self.head = new_node
+            self.tail.next = self.head
+        elif position == self.size:
+            new_node.next = self.head
+            self.tail.next = new_node
+            self.tail = new_node
         else:
-            before = self.head
+            previous = self.head
             for _ in range(position - 1):
-                before = before.next
-            new_node.next = before.next
-            before.next = new_node
+                previous = previous.next
+            new_node.next = previous.next
+            previous.next = new_node
+
         self.size += 1
+        self.last_message = "Song inserted."
 
     def remove_song(self, song_id):
         if self.head is None:
-            print("Playlist is empty.")
+            self.last_message = "Playlist is empty"
             return False
 
-        prev = self.tail
+        previous = self.tail
         node = self.head
-        found = False
-        for _ in range(self.size):
-            if node.song.song_id == song_id:
-                found = True
-                break
-            prev = node
+        while node.song.song_id != song_id:
+            previous = node
             node = node.next
+            if node is self.head:
+                self.last_message = f"Song id {song_id} was not found."
+                return False
 
-        if not found:
-            print(f"Song ID {song_id} not found.")
-            return False
+        if self.size == 1:
+            self.head = self.tail = self.current = None
+        else:
+            successor = node.next
+            predecessor = previous
+            previous.next = successor
+            if node is self.head:
+                self.head = successor
+            if node is self.tail:
+                self.tail = previous
+            self.tail.next = self.head
+            if node is self.current:
+                self.current = successor
 
-        if self.size == 1:                 
-            self.head = None
-            self.tail = None
-            self.current = None
-            node.next = None
-            self.size = 0
-            return True
-
-        if node is self.current:
-            self.current = node.next       
-
-        prev.next = node.next
-        if node is self.head:
-            self.head = node.next
-        if node is self.tail:
-            self.tail = prev
-
-        node.next = None
         self.size -= 1
+        node.next = None
+        self.last_message = "Song removed."
         return True
 
     def search_song(self, title):
         matches = []
-        target = title.lower()
+        if self.head is None:
+            return matches
         node = self.head
-        for _ in range(self.size):
-            if node.song.title.lower() == target:
+        while True:
+            if node.song.title.casefold() == title.casefold():
                 matches.append(node.song)
             node = node.next
+            if node is self.head:
+                break
         return matches
 
     def current_song(self):
-        if self.current is None:
-            return None
-        return self.current.song
+        return None if self.current is None else self.current.song
 
     def next_song(self):
         if self.current is None:
-            print("Playlist is empty.")
+            self.last_message = "Playlist is empty."
             return None
-        self.current = self.current.next   
+        self.current = self.current.next
+        self.last_message = "Moved to next song"
         return self.current.song
 
     def display_playlist(self):
+        songs = []
         if self.head is None:
-            return "Playlist is empty."
-        result = ""
+            return songs
         node = self.head
-        for _ in range(self.size):
-            marker = ">" if node is self.current else " "
-            result += f"{marker} {node.song.title} - {node.song.artist} ({node.song.duration}s)\n"
+        while True:
+            songs.append(node.song)
             node = node.next
-        return result
+            if node is self.head:
+                break
+        return songs
 
     def total_duration(self):
         total = 0
+        if self.head is None:
+            return total
         node = self.head
-        for _ in range(self.size):
+        while True:
             total += node.song.duration
             node = node.next
+            if node is self.head:
+                break
         return total
 
     def reverse_playlist(self):
-        if self.head is None:
+        if self.size < 2:
+            self.last_message = "Playlist reversed "
             return
-        prev = self.tail
+        old_head = self.head
+        previous = self.tail
         node = self.head
         for _ in range(self.size):
-            nxt = node.next
-            node.next = prev
-            prev = node
-            node = nxt
-        self.head, self.tail = self.tail, self.head
+            following = node.next
+            node.next = previous
+            previous = node
+            node = following
+        self.head = self.tail
+        self.tail = old_head
+        self.tail.next = self.head
+        self.last_message = "Playlist reversed"
